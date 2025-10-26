@@ -1,0 +1,140 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>RC Video Test</title>
+  <style>
+    body{font-family:system-ui;margin:0;background:#0b0d10;color:#e6e7e9}
+    #wrap{display:grid;grid-template-columns:2fr 1fr;gap:12px;padding:12px}
+    video{width:100%;background:#000;border-radius:8px}
+    .card{background:#14171b;border:1px solid #222;border-radius:8px;padding:10px}
+    h3{margin:.3rem 0}
+  </style>
+</head>
+<body>
+<div id="wrap">
+  <div><video id="v" autoplay playsinline muted></video></div>
+  <div class="card">
+    <h3>Telemetry</h3>
+    <div>CPU: <span id="cpu">-</span>%</div>
+    <div>RAM: <span id="ram">-</span>%</div>
+    <div>CPU Temp: <span id="ct">-</span>°C</div>
+    <div>Uptime: <span id="up">-</span>s</div>
+    <div>Wi-Fi: <span id="wifi">-</span></div>
+    <div>RTT (ctrl echo): <span id="rtt">-</span></div>
+    <div>Net RTT (ICE): <span id="netrtt">-</span></div>
+    <div>Telem Age: <span id="age">-</span>s</div>
+  </div>
+</div>
+
+<script>
+const API = location.origin; // z.B. https://lc.hexcore.ch
+const ICE_SERVERS = [
+  {urls:["stun:stun.l.google.com:19302"]},
+  {urls:["turn:"+location.hostname+":3478?transport=udp"], username:"lc", credential:"JorisBieg230505*"}
+];
+
+function nowMs(){ return Math.floor(performance.now()); }
+
+(async function start(){
+  const pc = new RTCPeerConnection({iceServers: ICE_SERVERS});
+  pc.ontrack = e => (document.getElementById('v').srcObject = e.streams[0]);
+
+  // Telemetrie-DataChannel (client-seitig erzeugen!)
+  const dc = pc.createDataChannel("telem", {ordered:true});
+  dc.binaryType = "arraybuffer"; 
+
+  // RTT Ping über telem (1 Hz)
+  dc.onopen = () => {
+    setInterval(() => {
+      if (dc.readyState !== "open") return;
+      const buf = new ArrayBuffer(9);
+      const v = new DataView(buf);
+      v.setUint8(0, 0xF0);
+      v.setBigUint64(1, BigInt(nowMs()));
+      dc.send(buf);
+    }, 1000);
+  };
+
+  
+  dc.onmessage = async (e) => {
+  // --- RTT (ctrl echo) als Binärpaket: 0xF0 + u64 (ms, big-endian) ---
+  const handleBuf = (buf) => {
+    if (!buf || buf.byteLength < 9) return;
+    const v = new DataView(buf);
+    if (v.getUint8(0) !== 0xF0) return;
+    const sent = Number(v.getBigUint64(1, false)); // big-endian
+    const rttMs = nowMs() - sent;
+    document.getElementById("rtt").textContent = `${rttMs} ms`;
+  };
+
+  if (e.data instanceof ArrayBuffer) { handleBuf(e.data); return; }
+  if (e.data instanceof Blob) { handleBuf(await e.data.arrayBuffer()); return; }
+
+  // --- Telemetrie als JSON ---
+  try {
+    const m = JSON.parse(e.data);
+    if (!m || !m.t) return;
+    const t = m.t;
+
+    if (t.cpu != null)  document.getElementById('cpu').textContent = t.cpu.toFixed(0);
+    if (t.ram != null)  document.getElementById('ram').textContent = t.ram.toFixed(0);
+    if (t.cpu_temp != null) document.getElementById('ct').textContent  = t.cpu_temp;
+    if (t.uptime != null)   document.getElementById('up').textContent  = t.uptime;
+
+    // WLAN-Text bauen
+    const wifiParts = [];
+    if (t.wifi_dbm != null)     wifiParts.push(`${t.wifi_dbm} dBm`);
+    if (t.wifi_quality != null) wifiParts.push(`${t.wifi_quality}%`);
+    const rates = [];
+    if (t.wifi_tx != null) rates.push(`TX ${t.wifi_tx} Mbit/s`);
+    if (t.wifi_rx != null) rates.push(`RX ${t.wifi_rx} Mbit/s`);
+    const wifiStr = (wifiParts.join(" / ") + (rates.length ? " · " + rates.join(" ") : "")).trim();
+    if (wifiStr) document.getElementById('wifi').textContent = wifiStr || "-";
+
+    // Age in Sekunden
+    if (m.ts != null) {
+      const ageSec = Math.max(0, Math.round((Date.now() - m.ts) / 1000));
+      document.getElementById('age').textContent = ageSec;
+    }
+  } catch (_) {
+    // non-JSON Text ignorieren
+  }
+};
+
+
+
+  // Zusätzliche Netz-Stats (ICE RTT & Playout)
+  (async function pollStats(){
+    const s = await pc.getStats(null);
+    let netRttMs = null, playoutMs = null;
+    s.forEach(report => {
+      if (report.type === "candidate-pair" && report.nominated && typeof report.currentRoundTripTime === "number") {
+        netRttMs = Math.round(report.currentRoundTripTime * 1000);
+      }
+      if (report.type === "inbound-rtp" && report.kind === "video" &&
+          typeof report.jitterBufferDelay === "number" && typeof report.jitterBufferEmittedCount === "number" &&
+          report.jitterBufferEmittedCount > 0) {
+        playoutMs = Math.round(1000 * report.jitterBufferDelay / report.jitterBufferEmittedCount);
+      }
+    });
+    if (netRttMs != null) document.getElementById('netrtt').textContent = `${netRttMs} ms`;
+    // (Playout kannst du bei Bedarf auch anzeigen)
+    setTimeout(pollStats, 1000);
+  })();
+
+  // SDP Offer ↔ Answer
+  const offer = await pc.createOffer({offerToReceiveVideo:true});
+  await pc.setLocalDescription(offer);
+  const r = await fetch(`${API}/offer`, {
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body: JSON.stringify({sdp: offer.sdp, type: offer.type})
+  });
+  const ans = await r.json();
+  await pc.setRemoteDescription(ans);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>RC Link Console</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="brand">
+        <div class="brand__mark">RC</div>
+        <div>
+          <h1 class="brand__title">RC Link Console</h1>
+          <p class="brand__subtitle">Low-latency WebRTC Telemetry &amp; Video</p>
+        </div>
+      </div>
+      <div class="status" data-conn-status>
+        <span class="status__dot"></span>
+        <span class="status__text" data-conn-status-text>Initialisiere…</span>
+      </div>
+      <div class="controls">
+        <button class="btn" data-action="retry" type="button">Neu verbinden</button>
+      </div>
+    </header>
+
+    <main class="layout">
+      <section class="panel panel--video">
+        <div class="video-wrapper">
+          <video class="video" data-video autoplay playsinline muted></video>
+          <div class="video-overlay" data-video-overlay>
+            <span class="badge" data-video-status>Warte auf Stream…</span>
+            <span class="badge" data-video-meta></span>
+          </div>
+        </div>
+      </section>
+
+      <aside class="sidebar">
+        <section class="panel">
+          <header class="panel__header">
+            <h2>System</h2>
+            <span class="tag" data-field="telem-age">-</span>
+          </header>
+          <div class="metrics-grid metrics-grid--tight">
+            <div class="metric">
+              <span class="metric__label">CPU</span>
+              <span class="metric__value" data-field="cpu">-</span>
+            </div>
+            <div class="metric">
+              <span class="metric__label">RAM</span>
+              <span class="metric__value" data-field="ram">-</span>
+            </div>
+            <div class="metric">
+              <span class="metric__label">CPU&nbsp;Temp</span>
+              <span class="metric__value" data-field="cpu-temp">-</span>
+            </div>
+            <div class="metric">
+              <span class="metric__label">Uptime</span>
+              <span class="metric__value" data-field="uptime">-</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel">
+          <header class="panel__header">
+            <h2>Netzwerk</h2>
+            <span class="tag" data-field="network-state">-</span>
+          </header>
+          <div class="metrics-grid metrics-grid--tight">
+            <div class="metric">
+              <span class="metric__label">STUN/TURN</span>
+              <span class="metric__value" data-field="turn">-</span>
+            </div>
+            <div class="metric">
+              <span class="metric__label">Wi-Fi Signal</span>
+              <span class="metric__value" data-field="wifi-signal">-</span>
+            </div>
+            <div class="metric">
+              <span class="metric__label">Wi-Fi Rate</span>
+              <span class="metric__value" data-field="wifi-rate">-</span>
+            </div>
+            <div class="metric">
+              <span class="metric__label">RTT (ICE)</span>
+              <span class="metric__value" data-field="ice-rtt">-</span>
+            </div>
+            <div class="metric">
+              <span class="metric__label">RTT (Data)</span>
+              <span class="metric__value" data-field="dc-rtt">-</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel">
+          <header class="panel__header">
+            <h2>Video</h2>
+            <span class="tag" data-field="video-state">-</span>
+          </header>
+          <div class="metrics-grid">
+            <div class="metric">
+              <span class="metric__label">Auflösung</span>
+              <span class="metric__value" data-field="resolution">-</span>
+            </div>
+            <div class="metric">
+              <span class="metric__label">Latenz</span>
+              <span class="metric__value" data-field="video-delay">-</span>
+            </div>
+            <div class="metric">
+              <span class="metric__label">FPS</span>
+              <span class="metric__value" data-field="fps">-</span>
+            </div>
+            <div class="metric">
+              <span class="metric__label">Bitrate</span>
+              <span class="metric__value" data-field="bitrate">-</span>
+            </div>
+            <div class="metric">
+              <span class="metric__label">Paketverluste</span>
+              <span class="metric__value" data-field="loss">-</span>
+            </div>
+          </div>
+        </section>
+      </aside>
+    </main>
+
+    <footer class="app-footer">
+      <div>
+        <span class="muted">API</span>
+        <span data-field="api-target">-</span>
+      </div>
+      <div>
+        <span class="muted">Session</span>
+        <span data-field="session">-</span>
+      </div>
+    </footer>
+  </div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

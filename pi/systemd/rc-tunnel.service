@@ -1,0 +1,28 @@
+[Unit]
+Description=RC Link Reverse SSH Tunnel
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=pi
+EnvironmentFile=-/opt/rc-link/pi/.env.tunnel
+# Erwartete Variablen in .env.tunnel:
+#   TUNNEL_USER=ubuntu
+#   TUNNEL_HOST=lc.hexcore.ch
+#   SSH_KEY=/home/pi/.ssh/lc_aws
+#   LOCAL_PORT=8080
+#   REMOTE_PORT=8081
+ExecStart=/usr/bin/ssh \
+  -NT \
+  -o ExitOnForwardFailure=yes \
+  -o ServerAliveInterval=30 \
+  -o ServerAliveCountMax=3 \
+  -i ${SSH_KEY} \
+  -R ${REMOTE_PORT:-8081}:127.0.0.1:${LOCAL_PORT:-8080} \
+  ${TUNNEL_USER}@${TUNNEL_HOST}
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

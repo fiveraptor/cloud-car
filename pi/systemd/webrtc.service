@@ -1,0 +1,16 @@
+[Unit]
+Description=RC Link WebRTC Capture
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=pi
+WorkingDirectory=/opt/rc-link/pi
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/opt/rc-link/pi/.venv/bin/python server.py
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
